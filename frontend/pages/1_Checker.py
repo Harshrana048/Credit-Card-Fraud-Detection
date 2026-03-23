@@ -46,7 +46,7 @@ with col_l:
     df = pd.DataFrame(cases)
 
     labels = [
-        f"{r['case_id']}  │  ₹{r['Amount']:.2f}  │  "
+        f"{r['case_id']}  │  ${r['Amount']:.2f}  │  "
         f"{'🚫 Fraud' if r['actual_class'] == 1 else '✅ Genuine'}"
         for _, r in df.iterrows()
     ]
@@ -55,11 +55,8 @@ with col_l:
     row = df.iloc[idx]
 
     c1, c2, c3 = st.columns(3)
-    c1.markdown(f"""
-<div style="font-size:0.8rem;color:#94a3b8">Case ID</div>
-<div style="font-size:1.2rem;font-weight:600">{row["case_id"]}</div>
-""", unsafe_allow_html=True)
-    c2.metric("Amount",  f"₹{row['Amount']:.2f}")
+    c1.metric("Case ID", row["case_id"])
+    c2.metric("Amount",  f"${row['Amount']:.2f}")
     c3.metric("Actual",  "Fraud" if row["actual_class"] == 1 else "Genuine")
 
     with st.expander("V1–V28 features"):
@@ -267,15 +264,18 @@ if history:
     genuine  = sum(1 for h in history if h["outcome"] in ["Genuine", "OTP ✓ Genuine"])
     fraud    = sum(1 for h in history if h["outcome"] in ["Fraud",   "OTP ✗ Fraud"])
     pending  = sum(1 for h in history if "Pending" in h["outcome"])
+    bypassed = sum(1 for h in history if h.get("correct_status") == "bypassed")
     correct  = sum(1 for h in history if h["correct"])
-    accuracy = f"{correct/total*100:.0f}%" if total > 0 else "—"
+    decided  = sum(1 for h in history if "Pending" not in h["outcome"])
+    accuracy = f"{correct/decided*100:.0f}%" if decided > 0 else "—"
 
-    s1, s2, s3, s4, s5 = st.columns(5)
-    s1.metric("🔢 Total",       total)
-    s2.metric("✅ Genuine",     genuine)
-    s3.metric("🚫 Fraud",       fraud)
-    s4.metric("⏳ OTP Pending", pending)
-    s5.metric("🎯 Accuracy",    accuracy)
+    s1, s2, s3, s4, s5, s6 = st.columns(6)
+    s1.metric("🔢 Total",          total)
+    s2.metric("✅ Genuine",        genuine)
+    s3.metric("🚫 Fraud",          fraud)
+    s4.metric("⏳ OTP Pending",    pending)
+    s5.metric("⚠️ Bypassed",      bypassed,  help="Fraud transactions where OTP was verified — identity confirmed but actual class was fraud")
+    s6.metric("🎯 Accuracy",       accuracy,  help="Correct predictions only (excludes bypassed and pending)")
 
     st.markdown("<br>", unsafe_allow_html=True)
 
@@ -289,21 +289,53 @@ if history:
         "OTP Pending"  : "⏳ OTP Pending",
     }
 
+    correct_icon = {
+        "correct"  : "✅ Correct",
+        "wrong"    : "❌ Wrong",
+        "bypassed" : "⚠️ Bypassed",
+        "pending"  : "⏳ Pending",
+    }
+
     rows = []
     for h in reversed(history):
+        # Recalculate status in case entry was saved before this fix
+        if "correct_status" not in h:
+            if h["outcome"] == "OTP ✓ Genuine" and h["actual"] == "Fraud":
+                status = "bypassed"
+            elif h["outcome"] in ["Genuine", "OTP ✓ Genuine"] and h["actual"] == "Genuine":
+                status = "correct"
+            elif h["outcome"] in ["Fraud", "OTP ✗ Fraud"] and h["actual"] == "Fraud":
+                status = "correct"
+            elif "Pending" in h["outcome"]:
+                status = "pending"
+            else:
+                status = "wrong"
+        else:
+            status = h["correct_status"]
         rows.append({
             "Case ID"        : h["case_id"],
-            "Amount"         : f"₹{h['amount']:.2f}",
+            "Amount"         : f"${h['amount']:.2f}",
             "Actual Class"   : actual_icon.get(h["actual"], h["actual"]),
             "Risk Level"     : risk_icon.get(h["risk"], h["risk"]),
             "Hybrid Score"   : h["hybrid_pct"],
             "LR Score"       : h["lr_pct"],
             "RF Score"       : h["rf_pct"],
             "Final Decision" : outcome_icon.get(h["outcome"], h["outcome"]),
-            "Correct?"       : "✅ Yes" if h["correct"] else "❌ No",
+            "Result"         : correct_icon.get(status, "⏳ Pending"),
         })
 
     st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
+
+    # ── Legend ────────────────────────────────────────────────────────────────
+    st.markdown("""
+    <div style="display:flex;gap:1.5rem;flex-wrap:wrap;font-size:0.78rem;
+                color:#475569;margin-top:0.5rem;padding:0.6rem 0">
+        <span>✅ <b style="color:#34d399">Correct</b> — prediction matches actual class</span>
+        <span>❌ <b style="color:#f87171">Wrong</b> — prediction does not match actual class</span>
+        <span>⚠️ <b style="color:#fbbf24">Bypassed</b> — actual was Fraud but OTP verified
+              (identity confirmed, but transaction was real fraud in dataset)</span>
+    </div>
+    """, unsafe_allow_html=True)
 
     st.markdown("<br>", unsafe_allow_html=True)
     col_btn, _ = st.columns([1, 5])

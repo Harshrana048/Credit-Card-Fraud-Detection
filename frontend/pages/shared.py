@@ -127,6 +127,24 @@ def add_to_history(case_id, amount, actual_class, result, final_decision=None):
     else:
         outcome, outcome_tag = "Unknown", "pending"
 
+    # ── Correct? logic ──────────────────────────────────────────────────────────
+    # OTP Verified + Actual=Fraud → "⚠️ Bypassed" (OTP passed but was real fraud)
+    # OTP Verified + Actual=Genuine → ✅ Correct
+    # OTP Failed   + Actual=Fraud   → ✅ Correct (fraud correctly blocked)
+    # OTP Failed   + Actual=Genuine → ❌ Wrong (genuine customer wrongly blocked)
+    # Low/High risk: match outcome vs actual
+
+    if outcome == "OTP ✓ Genuine" and actual_class == 1:
+        correct_status = "bypassed"   # fraud bypassed OTP — special case
+    elif outcome in ["Genuine", "OTP ✓ Genuine"] and actual_class == 0:
+        correct_status = "correct"
+    elif outcome in ["Fraud", "OTP ✗ Fraud"] and actual_class == 1:
+        correct_status = "correct"
+    elif "Pending" in outcome:
+        correct_status = "pending"
+    else:
+        correct_status = "wrong"
+
     entry = {
         "case_id"         : case_id,
         "amount"          : amount,
@@ -140,10 +158,8 @@ def add_to_history(case_id, amount, actual_class, result, final_decision=None):
         "rf_pct"          : f"{int(result['rf_probability']*100)}%",
         "outcome"         : outcome,
         "outcome_tag"     : outcome_tag,
-        "correct"         : (
-            (outcome in ["Genuine", "OTP ✓ Genuine"] and actual_class == 0) or
-            (outcome in ["Fraud",   "OTP ✗ Fraud"]   and actual_class == 1)
-        ),
+        "correct"         : correct_status == "correct",
+        "correct_status"  : correct_status,
     }
 
     for i, h in enumerate(st.session_state.tx_history):
