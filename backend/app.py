@@ -10,6 +10,7 @@ Hybrid Logic (matches model.py exactly):
     hybrid_prob >= 0.70        → High Risk  / Fraud   (blocked, no OTP)
     hybrid_prob >= 0.43        → Medium Risk / OTP Required
     hybrid_prob <  0.43        → Low Risk   / Genuine
+    python -m uvicorn app:app --port 8001 --reload
 
 Author  : FraudShield Project
 Purpose : Academic submission
