@@ -131,6 +131,6 @@ st.markdown("""
 st.markdown("""
 <div style="text-align:center;color:#1e293b;font-size:0.72rem;
             font-family:'Space Mono',monospace;letter-spacing:1px;padding-top:1.5rem">
-    FRAUDSHIELD · Hybrid ML Fraud Detection · Academic Project
+    FRAUDSHIELD · Hybrid Credit Card Fraud Detection 
 </div>
 """, unsafe_allow_html=True)

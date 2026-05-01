@@ -46,7 +46,7 @@ with col_l:
     df = pd.DataFrame(cases)
 
     labels = [
-        f"{r['case_id']}  │  ${r['Amount']:.2f}  │  "
+        f"{r['case_id']}  │  ₹{r['Amount']:.2f}  │  "
         f"{'🚫 Fraud' if r['actual_class'] == 1 else '✅ Genuine'}"
         for _, r in df.iterrows()
     ]
@@ -56,7 +56,7 @@ with col_l:
 
     c1, c2, c3 = st.columns(3)
     c1.metric("Case ID", row["case_id"])
-    c2.metric("Amount",  f"${row['Amount']:.2f}")
+    c2.metric("Amount",  f"₹{row['Amount']:.2f}")
     c3.metric("Actual",  "Fraud" if row["actual_class"] == 1 else "Genuine")
 
     with st.expander("V1–V28 features"):
@@ -314,7 +314,7 @@ if history:
             status = h["correct_status"]
         rows.append({
             "Case ID"        : h["case_id"],
-            "Amount"         : f"${h['amount']:.2f}",
+            "Amount"         : f"₹{h['amount']:.2f}",
             "Actual Class"   : actual_icon.get(h["actual"], h["actual"]),
             "Risk Level"     : risk_icon.get(h["risk"], h["risk"]),
             "Hybrid Score"   : h["hybrid_pct"],
